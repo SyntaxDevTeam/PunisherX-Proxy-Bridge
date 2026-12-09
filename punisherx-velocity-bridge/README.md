@@ -6,13 +6,13 @@
     <a href="#-requirements"><img src="https://cdn.jsdelivr.net/npm/@intergrav/devins-badges@3.2.0/assets/cozy/supported/velocity_vector.svg" alt="Supports Velocity" height="56"></a>
   </p>
 
-[![Build](https://github.com/SyntaxDevTeam/PunisherX/actions/workflows/buildexplorer.yml/badge.svg?branch=main)](https://github.com/SyntaxDevTeam/PunisherX/actions/workflows/buildexplorer.yml)
+[![Build](https://github.com/SyntaxDevTeam/PunisherX-Proxy-Bridge/actions/workflows/buildexplorer.yml/badge.svg?branch=main)](https://github.com/SyntaxDevTeam/PunisherX-Proxy-Bridge/actions/workflows/buildexplorer.yml)
 [![Velocity](https://img.shields.io/badge/Velocity-4-3982CE?style=flat)](#-requirements)
 [![Java](https://img.shields.io/badge/Java-25%2B-orange?style=flat)](#-requirements)
 [![Database](https://img.shields.io/badge/Database-MySQL-4479A1?style=flat)](#-configuration)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](../LICENSE)
 
-**[Download](#-download)** · **[Quick start](#-quick-start)** · **[Configuration](#-configuration)** · **[Documentation](../docs/WIKI/EN/ADMIN-GUIDE.md)** · **[Discord](https://discord.gg/Zk6mxv7eMh)**
+**[Download](#-download)** · **[Quick start](#-quick-start)** · **[Configuration](#-configuration)** · **[Documentation](https://github.com/SyntaxDevTeam/PunisherX/blob/main/docs/WIKI/EN/ADMIN-GUIDE.md)** · **[Discord](https://discord.gg/Zk6mxv7eMh)**
 
 </div>
 
@@ -35,9 +35,9 @@ The bridge enforces **active network-wide BAN and BANIP records** from SQL. Logi
 
 ## 📦 Download
 
-Download `PunisherX-Velocity-Bridge-<version>.jar` from **[GitHub Releases](https://github.com/SyntaxDevTeam/PunisherX/releases)** when available. Development artifacts are available from successful **[build workflow runs](https://github.com/SyntaxDevTeam/PunisherX/actions/workflows/buildexplorer.yml)**.
+Download `PunisherX-Velocity-Bridge-<version>.jar` from **[GitHub Releases](https://github.com/SyntaxDevTeam/PunisherX-Proxy-Bridge/releases)** when available. Development artifacts are available from successful **[build workflow runs](https://github.com/SyntaxDevTeam/PunisherX-Proxy-Bridge/actions/workflows/buildexplorer.yml)**.
 
-Looking for the backend plugin or the BungeeCord artifact? See the **[main PunisherX README](../README.md#-download)**.
+Looking for the backend plugin? See the **[PunisherX README](https://github.com/SyntaxDevTeam/PunisherX#-download)**. For BungeeCord, see the **[BungeeCord Bridge](../punisherx-bungee-bridge/README.md)**.
 
 ## ⚙️ Requirements
 
@@ -57,7 +57,7 @@ Looking for the backend plugin or the BungeeCord artifact? See the **[main Punis
 3. Start the proxy once to generate `bridge.properties` in the bridge's plugin data directory.
 4. Set the database connection in that file to the same database used by PunisherX on the backends.
 5. Restart the proxy to load the connection settings.
-6. Configure network-wide punishment scope on the backends, following the **[administrator guide](../docs/WIKI/EN/ADMIN-GUIDE.md)**.
+6. Configure network-wide punishment scope on the backends, following the **[administrator guide](https://github.com/SyntaxDevTeam/PunisherX/blob/main/docs/WIKI/EN/ADMIN-GUIDE.md)**.
 
 ## 🔧 Configuration
 
@@ -124,6 +124,6 @@ and player session API checks, see [runtime compatibility tests](src/runtimeTest
 
 ## 📚 Links
 
-**[PunisherX](../README.md)** · **[Admin guide (EN)](../docs/WIKI/EN/ADMIN-GUIDE.md)** · **[Admin guide (PL)](../docs/WIKI/PL/ADMIN-GUIDE.md)** · **[Changelog](../docs/proxy-bridge/CHANGELOG.md)** · **[Report an issue](https://github.com/SyntaxDevTeam/PunisherX/issues)**
+**[PunisherX](https://github.com/SyntaxDevTeam/PunisherX)** · **[Admin guide (EN)](https://github.com/SyntaxDevTeam/PunisherX/blob/main/docs/WIKI/EN/ADMIN-GUIDE.md)** · **[Admin guide (PL)](https://github.com/SyntaxDevTeam/PunisherX/blob/main/docs/WIKI/PL/ADMIN-GUIDE.md)** · **[Changelog](../CHANGELOG.md)** · **[Report an issue](https://github.com/SyntaxDevTeam/PunisherX-Proxy-Bridge/issues)**
 
 Licensed under the **[MIT License](../LICENSE)**. Created by **SyntaxDevTeam**.

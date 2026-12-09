@@ -1,0 +1,146 @@
+# Shared SyntaxDevTeam CI contract. Stable releases are published by miniPORTAL.
+name: Build, test and publish
+'on':
+  push:
+    branches:
+    - '**'
+  pull_request: {}
+  workflow_dispatch: {}
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  verify:
+    name: Verify repository
+    runs-on: ubuntu-latest
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v7
+      with:
+        fetch-depth: 0
+    - name: Set up Java
+      uses: actions/setup-java@v6
+      with:
+        distribution: temurin
+        java-version: '25'
+    - name: Set up Gradle
+      uses: gradle/actions/setup-gradle@v6
+    - name: Build and test every distributable
+      run: |
+        bash ./gradlew clean buildAll --console=plain --no-daemon
+    - name: Verify CI routing and artifact contract
+      run: python3 -m unittest discover -s tools/ci -p "test_*.py" -v
+    - name: Stage exact tested distributions and runtime probes
+      run: python3 tools/ci/pipeline.py stage
+    - name: Plan snapshot compatibility matrix
+      id: plan
+      run: python3 tools/ci/pipeline.py plan
+    - name: Preserve immutable candidates
+      uses: actions/upload-artifact@v7
+      with:
+        name: candidates
+        path: dist/
+        if-no-files-found: error
+        retention-days: 14
+    - name: Preserve all verification reports
+      if: always()
+      uses: actions/upload-artifact@v7
+      with:
+        name: verification-reports
+        path: |-
+          **/build/test-results/**/*.xml
+          **/build/reports/tests/
+          **/build/reports/benchmarks/
+        if-no-files-found: warn
+        retention-days: 14
+    timeout-minutes: 45
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      has_snapshot: ${{ steps.plan.outputs.has_snapshot }}
+  runtime:
+    name: SyntaxLab / ${{ matrix.product }} / ${{ matrix.platform }} / ${{ matrix.version }}
+    needs: verify
+    if: needs.verify.outputs.has_snapshot == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 80
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix: ${{ fromJSON(needs.verify.outputs.matrix) }}
+    services:
+      mysql:
+        image: ${{ (matrix.platform == 'velocity' || matrix.platform == 'bungeecord') && 'mysql:8.4' || '' }}
+        env:
+          MYSQL_ROOT_PASSWORD: syntaxlab
+          MYSQL_DATABASE: punisherx
+        ports:
+        - 3306:3306
+        options: --health-cmd="mysqladmin ping -h localhost -psyntaxlab" --health-interval=10s --health-timeout=5s --health-retries=12
+    steps:
+    - uses: actions/checkout@v7
+    - uses: actions/setup-java@v6
+      with:
+        distribution: temurin
+        java-version: '21'
+    - uses: actions/setup-java@v6
+      with:
+        distribution: temurin
+        java-version: '25'
+    - uses: actions/download-artifact@v7
+      with:
+        name: candidates
+        path: dist
+    - name: Prepare disposable backend schema for proxy bridges
+      if: matrix.platform == 'velocity' || matrix.platform == 'bungeecord'
+      env:
+        MYSQL_CONTAINER: ${{ job.services.mysql.id }}
+      run: docker exec -i "$MYSQL_CONTAINER" mysql -uroot -psyntaxlab punisherx < tools/ci/bridge-schema.sql
+    - name: Start, inspect, stop and restart candidate
+      env:
+        PRODUCT: ${{ matrix.product }}
+        PLATFORM: ${{ matrix.platform }}
+        MC_VERSION: ${{ matrix.version }}
+      run: python3 tools/ci/smoke.py --product "$PRODUCT" --platform "$PLATFORM" --version "$MC_VERSION"
+    - name: Preserve runtime evidence
+      if: always()
+      uses: actions/upload-artifact@v7
+      with:
+        name: runtime-${{ matrix.product }}-${{ matrix.platform }}-${{ matrix.version }}
+        path: |-
+          runtime/**/report.json
+          runtime/**/boot-*.log
+          runtime/**/buildtools.log
+          runtime/**/probe-result.txt
+        if-no-files-found: error
+        retention-days: 14
+  publish:
+    name: Publish verified dev / snapshot candidates
+    needs:
+    - verify
+    - runtime
+    if: ${{ always() && github.event_name == 'push' && needs.verify.result == 'success' && (needs.runtime.result == 'success'
+      || (needs.verify.outputs.has_snapshot == 'false' && needs.runtime.result == 'skipped')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+    - uses: actions/checkout@v7
+      with:
+        fetch-depth: 0
+    - uses: actions/download-artifact@v7
+      with:
+        name: candidates
+        path: dist
+    - name: Publish to Build Explorer
+      env:
+        BUILD_CI_TOKEN: ${{ secrets.BUILD_CI_TOKEN }}
+        GITHUB_BEFORE: ${{ github.event.before }}
+      run: python3 tools/ci/pipeline.py publish
+    - name: Publish GitHub prerelease with generated changelog
+      if: needs.verify.outputs.has_snapshot == 'true'
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: python3 tools/ci/pipeline.py release
