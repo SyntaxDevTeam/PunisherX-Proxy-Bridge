@@ -12,7 +12,7 @@
 [![Database](https://img.shields.io/badge/Database-MySQL-4479A1?style=flat)](#-configuration)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](../LICENSE)
 
-**[Download](#-download)** · **[Quick start](#-quick-start)** · **[Configuration](#-configuration)** · **[Documentation](https://github.com/SyntaxDevTeam/PunisherX/blob/main/docs/WIKI/EN/ADMIN-GUIDE.md)** · **[Discord](https://discord.gg/Zk6mxv7eMh)**
+**[Download](#-download)** · **[Quick start](#-quick-start)** · **[Configuration](#-configuration)** · **[Documentation](../docs/WIKI/EN/HOME.md)** · **[Discord](https://discord.gg/Zk6mxv7eMh)**
 
 </div>
 
@@ -24,11 +24,11 @@ Install the bridge on the **proxy**, alongside the full PunisherX plugin on your
 
 | Feature | What it does |
 | --- | --- |
-| **Cross-server bans** | Disconnects a player by UUID when a `BAN` event reaches the proxy. |
-| **IP ban events** | Disconnects connected players whose IP matches a `BANIP` event. |
-| **SQL reconciliation** | Independently polls active `punishments` records for currently connected players, including bans issued on an empty backend. |
-| **Hardened message handling** | Consumes the legacy `punisherx:bridge` channel without executing client- or backend-supplied payloads. |
-| **Login and transfer checks** | Checks active network-wide UUID bans at login and before connecting to a backend. |
+| **Cross-server bans** | Disconnects a connected player whose UUID has an active network-wide `BAN`, including bans issued on an empty backend. |
+| **IP bans** | Disconnects connected players whose IP has an active network-wide `BANIP`. |
+| **SQL reconciliation** | Independently polls active `punishments` records for connected players every `poll-interval-ms`. |
+| **Hardened message handling** | Ignores the legacy `punisherx:bridge` channel; only committed SQL records count. |
+| **Login and transfer checks** | Checks active network-wide UUID and IP bans at login and before connecting to a backend. |
 | **Clear disconnect messages** | Shows the punishment type, reason and remaining duration, including permanent bans. |
 
 The bridge enforces **active network-wide BAN and BANIP records** from SQL. Login, backend transfer and periodic connected-player checks include UUID and IP bans; backend-local, expired and revoked records never trigger a proxy disconnect. Other punishments, such as mute, warn and jail, are handled by PunisherX on the backend servers.
@@ -43,7 +43,7 @@ Looking for the backend plugin? See the **[PunisherX README](https://github.com/
 
 | Component | Requirement |
 | --- | --- |
-| Proxy | **Velocity 4.3.0** (stable API). |
+| Proxy | **Velocity 4.3.1** (stable API). |
 | Java | **25 or newer** on the proxy. |
 | Backend plugin | PunisherX for Paper/Folia or Spigot. |
 | Storage | A shared **MySQL database**, reachable from the proxy and backends. |
@@ -57,7 +57,7 @@ Looking for the backend plugin? See the **[PunisherX README](https://github.com/
 3. Start the proxy once to generate `bridge.properties` in the bridge's plugin data directory.
 4. Set the database connection in that file to the same database used by PunisherX on the backends.
 5. Restart the proxy to load the connection settings.
-6. Configure network-wide punishment scope on the backends, following the **[administrator guide](https://github.com/SyntaxDevTeam/PunisherX/blob/main/docs/WIKI/EN/ADMIN-GUIDE.md)**.
+6. Configure network-wide punishment scope on the backends, following the **[PunisherX administrator guide](https://github.com/SyntaxDevTeam/PunisherX/blob/main/docs/WIKI/EN/ADMIN-GUIDE.md)**. Full setup: **[bridge administrator guide](../docs/WIKI/EN/ADMIN-GUIDE.md)**.
 
 ## 🔧 Configuration
 
@@ -124,6 +124,6 @@ and player session API checks, see [runtime compatibility tests](src/runtimeTest
 
 ## 📚 Links
 
-**[PunisherX](https://github.com/SyntaxDevTeam/PunisherX)** · **[Admin guide (EN)](https://github.com/SyntaxDevTeam/PunisherX/blob/main/docs/WIKI/EN/ADMIN-GUIDE.md)** · **[Admin guide (PL)](https://github.com/SyntaxDevTeam/PunisherX/blob/main/docs/WIKI/PL/ADMIN-GUIDE.md)** · **[Changelog](../CHANGELOG.md)** · **[Report an issue](https://github.com/SyntaxDevTeam/PunisherX-Proxy-Bridge/issues)**
+**[PunisherX](https://github.com/SyntaxDevTeam/PunisherX)** · **[Wiki (EN)](../docs/WIKI/EN/HOME.md)** · **[Wiki (PL)](../docs/WIKI/PL/HOME.md)** · **[Changelog](../CHANGELOG.md)** · **[Report an issue](https://github.com/SyntaxDevTeam/PunisherX-Proxy-Bridge/issues)**
 
 Licensed under the **[MIT License](../LICENSE)**. Created by **SyntaxDevTeam**.

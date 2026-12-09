@@ -15,6 +15,8 @@ PunisherX Proxy Bridge is a companion to **[PunisherX](https://github.com/Syntax
 | [Velocity Bridge](punisherx-velocity-bridge/README.md) | Velocity 4 | 25+ | `PunisherX-Velocity-Bridge-<version>.jar` |
 | [BungeeCord Bridge](punisherx-bungee-bridge/README.md) | BungeeCord | 21+ | `PunisherX-BungeeCord-Bridge-<version>.jar` |
 
+Installation, configuration and troubleshooting: **[Wiki](docs/WIKI/EN/HOME.md)** ([polski](docs/WIKI/PL/HOME.md)).
+
 ## How it depends on PunisherX
 
 The bridge has no code dependency on PunisherX. The two projects meet in the shared MySQL database:
@@ -41,6 +43,6 @@ The version for both modules is set in [build.gradle.kts](build.gradle.kts). CI 
 
 ## Links
 
-**[Changelog](CHANGELOG.md)** · **[PunisherX](https://github.com/SyntaxDevTeam/PunisherX)** · **[Admin guide (EN)](https://github.com/SyntaxDevTeam/PunisherX/blob/main/docs/WIKI/EN/ADMIN-GUIDE.md)** · **[Discord](https://discord.gg/Zk6mxv7eMh)**
+**[Wiki (EN)](docs/WIKI/EN/HOME.md)** · **[Wiki (PL)](docs/WIKI/PL/HOME.md)** · **[Changelog](CHANGELOG.md)** · **[PunisherX](https://github.com/SyntaxDevTeam/PunisherX)** · **[Admin guide (EN)](https://github.com/SyntaxDevTeam/PunisherX/blob/main/docs/WIKI/EN/ADMIN-GUIDE.md)** · **[Discord](https://discord.gg/Zk6mxv7eMh)**
 
 Licensed under the **[MIT License](LICENSE)**. Created by **SyntaxDevTeam**.

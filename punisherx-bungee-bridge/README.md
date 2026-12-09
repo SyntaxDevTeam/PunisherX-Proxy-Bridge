@@ -46,4 +46,4 @@ From the repository root:
 
 Security regression tests cover current BAN and BANIP records, backend-local and expired records, removal, multi-proxy independent reads, batching and SQL errors.
 
-See the [Proxy Bridge changelog](../CHANGELOG.md) for version history and upgrade notes.
+Setup and troubleshooting: [Wiki](../docs/WIKI/EN/HOME.md) ([polski](../docs/WIKI/PL/HOME.md)). See the [Proxy Bridge changelog](../CHANGELOG.md) for version history and upgrade notes.
