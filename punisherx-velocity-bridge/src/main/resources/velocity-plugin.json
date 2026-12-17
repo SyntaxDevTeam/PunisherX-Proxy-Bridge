@@ -4,6 +4,6 @@
   "version": "${version}",
   "description": "PunisherX bridge for Velocity",
   "authors": ["SyntaxDevTeam"],
-  "dependencies": [],
+  "dependencies": [{"id": "floodgate", "optional": true}, {"id": "geyser", "optional": true}],
   "main": "pl.syntaxdevteam.punisher.bridge.velocity.PunisherXVelocityBridge"
 }

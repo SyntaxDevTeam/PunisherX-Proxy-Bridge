@@ -2,9 +2,15 @@ package pl.syntaxdevteam.punisher.bridge.proxy
 
 import pl.syntaxdevteam.syntaxdb.Database
 import java.util.UUID
+import pl.syntaxdevteam.punisher.bridge.bedrock.ipKeys
 
-data class ActiveBan(val reason: String, val endTime: Long, val type: String = "BAN")
-internal data class ConnectionIdentity(val uuid: UUID, val ip: String)
+data class ActiveBan(
+    val reason: String, val endTime: Long, val type: String = "BAN", val linkedSource: UUID? = null
+) {
+    fun appliesTo(currentLink: UUID?, now: Long = System.currentTimeMillis()): Boolean =
+        (endTime == -1L || endTime > now) && (linkedSource == null || linkedSource == currentLink)
+}
+internal data class ConnectionIdentity(val uuid: UUID, val ip: String, val linkedId: UUID? = null)
 
 /** Current SQL state is the only authority for disconnects. No replayable messaging is accepted. */
 internal object BridgeBanRepository {
@@ -14,8 +20,8 @@ internal object BridgeBanRepository {
         val now = System.currentTimeMillis()
         val bans = mutableMapOf<UUID, ActiveBan>()
         identities.distinctBy { it.uuid }.chunked(128).forEach { batch ->
-            val uuids = batch.map { it.uuid.toString() }
-            val ips = batch.map { it.ip }.distinct()
+            val uuids = batch.flatMap { listOfNotNull(it.uuid, it.linkedId) }.distinct().map(UUID::toString)
+            val ips = batch.flatMap { ipKeys(it.ip) }.distinct()
             fun placeholders(count: Int) = List(count) { "?" }.joinToString(",")
             val sql = """SELECT uuid, punishmentType, reason, endTime FROM punishments
                 WHERE server = 'network' AND start <= ? AND (endTime = -1 OR endTime > ?)
@@ -37,7 +43,9 @@ internal object BridgeBanRepository {
                 }
             }
             batch.forEach { identity ->
-                val ban = byUuid[identity.uuid.toString()] ?: byIp[identity.ip]
+                val ban = byUuid[identity.uuid.toString()]
+                    ?: ipKeys(identity.ip).firstNotNullOfOrNull(byIp::get)
+                    ?: identity.linkedId?.let { byUuid[it.toString()]?.copy(linkedSource = it) }
                 if (ban != null) bans[identity.uuid] = ban
             }
         }

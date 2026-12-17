@@ -5,6 +5,7 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.time.Duration
 import java.util.Properties
+import pl.syntaxdevteam.punisher.bridge.bedrock.BedrockSettings
 
 data class BridgeConfig(
     val host: String,
@@ -12,7 +13,8 @@ data class BridgeConfig(
     val database: String,
     val username: String,
     val password: String,
-    val pollInterval: Duration
+    val pollInterval: Duration,
+    val bedrock: BedrockSettings = BedrockSettings()
 ) {
     val jdbcUrl: String = "jdbc:mysql://$host:$port/$database"
 
@@ -51,7 +53,8 @@ data class BridgeConfig(
                 database = props.getProperty("database", "punisherx"),
                 username = props.getProperty("username", "punisherx_proxy"),
                 password = props.getProperty("password", ""),
-                pollInterval = Duration.ofMillis(pollMs.coerceAtLeast(200))
+                pollInterval = Duration.ofMillis(pollMs.coerceAtLeast(200)),
+                bedrock = BedrockSettings.read(props)
             )
         }
     }

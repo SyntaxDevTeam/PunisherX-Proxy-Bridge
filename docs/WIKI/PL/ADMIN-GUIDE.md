@@ -36,6 +36,9 @@ database=punisherx
 username=punisherx_proxy
 password=replace_with_your_read_only_password
 poll-interval-ms=1000
+bedrock.enabled=true
+bedrock.linked-accounts.synchronize-punishments=false
+bedrock.shared-ip-threshold=5
 ```
 
 | Ustawienie | Znaczenie |
@@ -46,6 +49,18 @@ poll-interval-ms=1000
 | `poll-interval-ms` | Co ile milisekund ponownie sprawdzać połączonych graczy. Domyślnie 1000; wartości poniżej 200 są podnoszone do 200. |
 
 Po każdej zmianie tego pliku uruchom proxy ponownie.
+
+## Geyser, Floodgate i powiązane konta
+
+Oba mosty mogą działać bez wtyczek Bedrock. Opcja `bedrock.enabled` włącza wykrywanie graczy przez lokalne [Geyser API](https://geysermc.org/wiki/geyser/api/) i [Floodgate API](https://geysermc.org/wiki/floodgate/api/). Przy zdalnym Geyserze zainstaluj Floodgate na proxy, aby uzyskać informacje o powiązaniu. Standardowe kontrole UUID i IP działają również po wyłączeniu integracji.
+
+Aby włączyć dodatkowe sprawdzanie banów, na proxy z uwierzytelnianiem online i lokalnym Floodgate ustaw `bedrock.linked-accounts.synchronize-punishments=true`. Dla spójnej polityki włącz też `integration.bedrock.linked-accounts.synchronize-punishments` w PunisherX na backendach. Ustawienia są niezależne. Na proxy offline lub bez dostępnego API dodatkowa kontrola pozostaje wyłączona.
+
+Gdy gracz Bedrock B łączy się pod UUID Java J, most sprawdza J i IP. Jeśli Floodgate potwierdzi oba UUID bieżącej sesji i opcja jest włączona, sprawdza również aktywny sieciowy BAN na B. Dotyczy to logowania, przejść i okresowej kontroli graczy. Po rozłączeniu kont lub przy zwykłym logowaniu Java nie ma dodatkowego dopasowania na podstawie starej sesji. Aby cofnąć ban B, użyj UUID B. Most nie kopiuje rekordów ani nie zapisuje powiązań w bazie. Wyciszenia egzekwuje backend.
+
+Jeśli Floodgate udostępni profil dopiero po zalogowaniu, dodatkowy ban może zostać wykryty podczas następnej kontroli. BungeeCord korzysta przy przejściu z ostatniego wyniku SQL i sprawdza, czy powiązanie nadal obowiązuje. Awaria opcjonalnego API pozostawia kontrole UUID sesji i IP. Awaria SQL blokuje nowe połączenia i przejścia.
+
+Próg `bedrock.shared-ip-threshold` określa liczbę równocześnie połączonych kont z tym samym IP. Jeśli co najmniej jedno rozpoznano jako Bedrock, most ostrzega w logu najwyżej raz na pięć minut bez podawania adresu. Wartość `0` wyłącza ostrzeżenia. Sprawdź przekazywanie adresów przez Geyser i możliwość wspólnego NAT przed nałożeniem BANIP. Ostrzeżenie nie łączy kont i nie wyklucza IP z kontroli. Most uwzględnia skrócony oraz rozwinięty zapis IPv6.
 
 ## Jak działa egzekwowanie
 

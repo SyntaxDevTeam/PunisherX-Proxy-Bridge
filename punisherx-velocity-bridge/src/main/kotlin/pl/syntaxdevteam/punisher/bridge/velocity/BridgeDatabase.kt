@@ -3,10 +3,16 @@ package pl.syntaxdevteam.punisher.bridge.velocity
 import org.slf4j.Logger
 import pl.syntaxdevteam.syntaxdb.Database
 import java.util.UUID
+import pl.syntaxdevteam.punisher.bridge.bedrock.ipKeys
 
-data class ActiveBan(val reason: String, val endTime: Long, val type: String = "BAN")
+data class ActiveBan(
+    val reason: String, val endTime: Long, val type: String = "BAN", val linkedSource: UUID? = null
+) {
+    fun appliesTo(currentLink: UUID?, now: Long = System.currentTimeMillis()): Boolean =
+        (endTime == -1L || endTime > now) && (linkedSource == null || linkedSource == currentLink)
+}
 
-data class ConnectionIdentity(val uuid: UUID, val ip: String?)
+data class ConnectionIdentity(val uuid: UUID, val ip: String?, val linkedId: UUID? = null)
 
 class BridgeDatabase internal constructor(private val logger: Logger, private val database: Database) {
     constructor(logger: Logger, config: BridgeConfig) : this(logger, Database.create("mysql") {
@@ -63,8 +69,8 @@ class BridgeDatabase internal constructor(private val logger: Logger, private va
         val bans = mutableMapOf<UUID, ActiveBan>()
 
         identities.distinctBy { it.uuid }.chunked(128).forEach { batch ->
-            val uuids = batch.map { it.uuid.toString() }
-            val ips = batch.mapNotNull { it.ip?.takeIf(String::isNotBlank) }.distinct()
+            val uuids = batch.flatMap { listOfNotNull(it.uuid, it.linkedId) }.distinct().map(UUID::toString)
+            val ips = batch.flatMap { ipKeys(it.ip) }.distinct()
             fun placeholders(size: Int) = List(size) { "?" }.joinToString(",")
             val ipSql = if (ips.isEmpty()) "" else
                 " OR (punishmentType = 'BANIP' AND uuid IN (${placeholders(ips.size)}))"
@@ -88,7 +94,8 @@ class BridgeDatabase internal constructor(private val logger: Logger, private va
             }
             batch.forEach { identity ->
                 val ban = byUuid[identity.uuid.toString()]
-                    ?: identity.ip?.let(byIp::get)
+                    ?: ipKeys(identity.ip).firstNotNullOfOrNull(byIp::get)
+                    ?: identity.linkedId?.let { byUuid[it.toString()]?.copy(linkedSource = it) }
                 if (ban != null) bans[identity.uuid] = ban
             }
         }

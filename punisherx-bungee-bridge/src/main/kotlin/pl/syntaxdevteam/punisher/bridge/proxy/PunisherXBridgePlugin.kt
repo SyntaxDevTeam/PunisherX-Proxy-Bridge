@@ -18,7 +18,9 @@ import java.nio.file.Files
 import java.time.Duration
 import java.util.Properties
 import java.util.UUID
-import java.util.concurrent.ConcurrentHashMap
+import net.md_5.bungee.event.EventPriority
+import pl.syntaxdevteam.punisher.bridge.bedrock.BedrockSettings
+import pl.syntaxdevteam.punisher.bridge.bedrock.BedrockSupport
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -34,10 +36,16 @@ class PunisherXBridgePlugin : Plugin(), Listener {
     private lateinit var properties: Properties
     private var pollTask: ScheduledTask? = null
     private val polling = AtomicBoolean(false)
-    private val cachedBans = ConcurrentHashMap<UUID, ActiveBan>()
+    private lateinit var bedrock: BedrockSupport
+    @Volatile private var cachedBans: Map<ConnectionIdentity, ActiveBan> = emptyMap()
 
     override fun onEnable() {
         properties = loadConfig()
+        fun loader(name: String) = proxy.pluginManager.plugins.firstOrNull {
+            it.description.name.equals(name, ignoreCase = true)
+        }?.javaClass?.classLoader
+        bedrock = BedrockSupport.load(BedrockSettings.read(properties), proxy.config.isOnlineMode, loader("floodgate"),
+            loader("Geyser-BungeeCord")) { proxy.logger.warning(it) }
         proxy.registerChannel(CHANNEL)
         proxy.pluginManager.registerListener(this, this)
         database = runCatching { connectDatabase(properties) }.onFailure { error ->
@@ -58,7 +66,7 @@ class PunisherXBridgePlugin : Plugin(), Listener {
         database?.close()
         database = null
         databaseHealthy = false
-        cachedBans.clear()
+        cachedBans = emptyMap()
     }
 
     /** The legacy channel must never execute a player- or backend-supplied BAN payload. */
@@ -71,7 +79,7 @@ class PunisherXBridgePlugin : Plugin(), Listener {
     }
 
     /** LoginEvent supports async intents; no JDBC work runs on Bungee's connection event loop. */
-    @EventHandler
+    @EventHandler(priority = EventPriority.HIGHEST)
     fun onLogin(event: LoginEvent) {
         event.registerIntent(this)
         proxy.scheduler.runAsync(this, Runnable {
@@ -82,7 +90,7 @@ class PunisherXBridgePlugin : Plugin(), Listener {
                     ?: throw IllegalStateException("Client IP not available at login")
                 val ban = findActiveBan(uuid, ip)
                 databaseHealthy = true
-                if (ban != null) {
+                if (ban != null && ban.appliesTo(bedrock.linkedId(uuid))) {
                     event.isCancelled = true
                     event.reason = TextComponent(banText(ban))
                 }
@@ -105,7 +113,9 @@ class PunisherXBridgePlugin : Plugin(), Listener {
             event.player.disconnect(TextComponent(UNAVAILABLE))
             return
         }
-        val ban = cachedBans[event.player.uniqueId] ?: return
+        val session = identity(event.player) ?: return
+        val ban = cachedBans[session.copy(linkedId = null)] ?: return
+        if (!ban.appliesTo(session.linkedId)) return
         event.isCancelled = true
         disconnect(event.player, ban)
     }
@@ -121,21 +131,19 @@ class PunisherXBridgePlugin : Plugin(), Listener {
             if (players.isEmpty()) {
                 db.query("SELECT 1", emptyList())
                 databaseHealthy = true
-                cachedBans.clear()
+                cachedBans = emptyMap()
                 return
             }
-            val identities = players.mapNotNull { player ->
-                (player.socketAddress as? InetSocketAddress)?.address?.hostAddress
-                    ?.let { ConnectionIdentity(player.uniqueId, it) }
-            }
+            val snapshots = players.mapNotNull { player -> identity(player)?.let { player to it } }
+            val identities = snapshots.map { it.second }
+            bedrock.checkAddresses(identities.map { it.uuid to it.ip })
             val bans = BridgeBanRepository.findActiveBans(db, identities)
+            cachedBans = identities.mapNotNull { session -> bans[session.uuid]?.let { session.copy(linkedId = null) to it } }.toMap()
             databaseHealthy = true
-            cachedBans.clear()
-            cachedBans.putAll(bans)
-            players.forEach { player ->
-                val ban = bans[player.uniqueId] ?: return@forEach
-                if (identities.any { it.uuid == player.uniqueId &&
-                        it.ip == (player.socketAddress as? InetSocketAddress)?.address?.hostAddress }) {
+            snapshots.forEach { (player, session) ->
+                val ban = bans[session.uuid] ?: return@forEach
+                val current = identity(player) ?: return@forEach
+                if (current.ip == session.ip && current.uuid == session.uuid && ban.appliesTo(current.linkedId)) {
                     disconnect(player, ban)
                 }
             }
@@ -147,9 +155,14 @@ class PunisherXBridgePlugin : Plugin(), Listener {
         }
     }
 
+    private fun identity(player: ProxiedPlayer): ConnectionIdentity? =
+        (player.socketAddress as? InetSocketAddress)?.address?.hostAddress?.let {
+            ConnectionIdentity(player.uniqueId, it, bedrock.linkedId(player.uniqueId))
+        }
+
     private fun findActiveBan(uuid: UUID, ip: String): ActiveBan? =
         BridgeBanRepository.findActiveBans(requireNotNull(database) { "PunisherX database is not connected" },
-            listOf(ConnectionIdentity(uuid, ip)))[uuid]
+            listOf(ConnectionIdentity(uuid, ip, bedrock.linkedId(uuid))))[uuid]
 
     private fun logDatabaseFailure(error: Exception) {
         val now = System.currentTimeMillis()

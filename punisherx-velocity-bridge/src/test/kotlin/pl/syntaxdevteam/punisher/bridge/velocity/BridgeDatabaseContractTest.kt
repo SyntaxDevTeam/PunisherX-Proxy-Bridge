@@ -95,4 +95,43 @@ class BridgeDatabaseContractTest {
         bridge.markProcessed(1)
         assertFalse(db.isReady)
     }
+
+    @Test fun `linked network ban is scoped to the confirmed session and rechecked before disconnect`() {
+        val raw = UUID.randomUUID()
+        val another = UUID.randomUUID()
+        val session = ConnectionIdentity(uuid, "198.51.100.8", raw)
+        val unlinked = session.copy(linkedId = null)
+        val other = ConnectionIdentity(another, session.ip)
+        fun read(vararg ids: ConnectionIdentity) = bridge.findActiveBans(ids.toList())
+        fun insert(id: String, type: String, scope: String = "network", start: Long = 1, end: Long = -1) {
+            db.execute("INSERT INTO punishments (uuid, reason, punishmentType, start, endTime, server) VALUES (?, ?, ?, ?, ?, ?)",
+                listOf(id, "test", type, start, end, scope))
+        }
+        insert(raw.toString(), "BAN", "survival")
+        insert(raw.toString(), "BAN", end = 2)
+        insert(raw.toString(), "BAN", start = Long.MAX_VALUE)
+        insert(raw.toString(), "MUTE")
+        insert(raw.toString(), "BANIP")
+        assertTrue(read(session).isEmpty())
+        insert(raw.toString(), "BAN")
+        val matched = read(session, other)
+        assertEquals(setOf(uuid), matched.keys)
+        val ban = matched.getValue(uuid)
+        assertTrue(ban.appliesTo(raw))
+        assertTrue(!ban.appliesTo(null) && !ban.appliesTo(another))
+        assertTrue(read(unlinked).isEmpty())
+        insert(uuid.toString(), "BAN")
+        assertTrue(read(session).getValue(uuid).appliesTo(null))
+        db.execute("DELETE FROM punishments")
+        assertTrue(read(session).isEmpty())
+    }
+
+    @Test fun `compressed backend IPv6 ban matches expanded socket and remains independent of links`() {
+        db.execute("INSERT INTO punishments (uuid, reason, punishmentType, start, endTime, server) VALUES (?, ?, 'BANIP', 1, -1, 'network')",
+            listOf("2001:db8::8", "test"))
+        val session = ConnectionIdentity(uuid, "2001:db8:0:0:0:0:0:8", UUID.randomUUID())
+        val result = bridge.findActiveBans(listOf(session))
+        assertEquals("BANIP", result.getValue(uuid).type)
+        assertTrue(result.getValue(uuid).appliesTo(null))
+    }
 }

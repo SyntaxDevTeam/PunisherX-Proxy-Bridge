@@ -37,6 +37,8 @@ dependencies {
 tasks.test { useJUnitPlatform() }
 
 extensions.configure<KotlinJvmProjectExtension> {
+    sourceSets.named("main") { kotlin.srcDir(rootProject.file("shared/src/main/kotlin")) }
+    sourceSets.named("test") { kotlin.srcDir(rootProject.file("shared/src/test/kotlin")) }
     jvmToolchain(25)
 }
 

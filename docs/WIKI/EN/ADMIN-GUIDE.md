@@ -36,6 +36,9 @@ database=punisherx
 username=punisherx_proxy
 password=replace_with_your_read_only_password
 poll-interval-ms=1000
+bedrock.enabled=true
+bedrock.linked-accounts.synchronize-punishments=false
+bedrock.shared-ip-threshold=5
 ```
 
 | Setting | Meaning |
@@ -46,6 +49,18 @@ poll-interval-ms=1000
 | `poll-interval-ms` | How often connected players are rechecked, in milliseconds. Default 1000; values below 200 are raised to 200. |
 
 Restart the proxy after every change to this file.
+
+## Geyser, Floodgate and linked accounts
+
+Both bridges work without Bedrock plugins. The `bedrock.enabled` switch enables detection through the local [Geyser API](https://geysermc.org/wiki/geyser/api/) and [Floodgate API](https://geysermc.org/wiki/floodgate/api/). With remote Geyser, install Floodgate on the proxy to obtain link data. Standard UUID and IP enforcement remains active when detection is disabled.
+
+To check linked bans, set `bedrock.linked-accounts.synchronize-punishments=true` on an online-mode proxy with local Floodgate. For consistent enforcement, also enable `integration.bedrock.linked-accounts.synchronize-punishments` in PunisherX on the backends. These switches are independent. Linked checks stay inactive on an offline-mode proxy or without the Floodgate API.
+
+When Bedrock account B connects under Java UUID J, the bridge checks J and the connection IP. If Floodgate confirms both IDs for this session and the option is enabled, the bridge also checks active network BAN records for B at login, during transfers and during periodic reconciliation. Unlinking or a separate Java login does not inherit a previous session’s link. Revoke a ban on B using B’s UUID. The bridge never copies records or persists links. Backends enforce mutes.
+
+If the profile becomes available after login, the next reconciliation can detect the linked ban. BungeeCord uses the last SQL snapshot during transfers and rechecks the link before disconnecting. An optional API failure leaves standard UUID and IP checks in place. SQL outages block new sessions and transfers.
+
+The `bedrock.shared-ip-threshold` setting counts simultaneous accounts using the same address. When at least one is a detected Bedrock client, the bridge warns at most once every five minutes without logging the address. Set it to `0` to disable warnings. Check Geyser forwarding and shared NAT before issuing BANIP. Warnings never link accounts or exempt IPs from enforcement. The bridge checks both compressed and expanded IPv6 forms.
 
 ## How enforcement works
 

@@ -3,3 +3,4 @@ main: pl.syntaxdevteam.punisher.bridge.proxy.PunisherXBridgePlugin
 version: "${version}"
 author: SyntaxDevTeam
 depend: []
+softDepends: [floodgate, Geyser-BungeeCord]

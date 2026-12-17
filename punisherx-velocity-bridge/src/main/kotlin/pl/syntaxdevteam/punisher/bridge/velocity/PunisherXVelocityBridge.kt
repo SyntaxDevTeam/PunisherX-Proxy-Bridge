@@ -3,6 +3,7 @@
 package pl.syntaxdevteam.punisher.bridge.velocity
 
 import com.velocitypowered.api.event.Subscribe
+import pl.syntaxdevteam.punisher.bridge.bedrock.BedrockSupport
 import com.velocitypowered.api.event.ResultedEvent.ComponentResult
 import com.velocitypowered.api.event.connection.PluginMessageEvent
 import com.velocitypowered.api.event.connection.LoginEvent
@@ -35,6 +36,7 @@ class PunisherXVelocityBridge @Inject constructor(
 
     private val channel: ChannelIdentifier = MinecraftChannelIdentifier.from("punisherx:bridge")
     private val runtimeLibraries by lazy { VelocityLibraryLoader(logger, dataDirectory, server.pluginManager, this) }
+    private lateinit var bedrock: BedrockSupport
     private lateinit var bridgeConfig: BridgeConfig
     @Volatile private var bridgeDatabase: BridgeDatabase? = null
     private var stopping = false
@@ -56,6 +58,9 @@ class PunisherXVelocityBridge @Inject constructor(
             return
         }
         logger.info("PunisherX SQL target {}:{} (configuration: {})", bridgeConfig.host, bridgeConfig.port, configPath)
+        fun loader(id: String) = server.pluginManager.getPlugin(id).orElse(null)
+            ?.instance?.orElse(null)?.javaClass?.classLoader
+        bedrock = BedrockSupport.load(bridgeConfig.bedrock, server.configuration.isOnlineMode, loader("floodgate"), loader("geyser")) { logger.warn(it) }
         initializeDatabase()
         schedulePolling()
     }
@@ -97,15 +102,22 @@ class PunisherXVelocityBridge @Inject constructor(
         }
     }
 
-    @Subscribe(async = true)
+    private fun identity(player: Player) = ConnectionIdentity(
+        player.uniqueId, player.remoteAddress.address.hostAddress, bedrock.linkedId(player.uniqueId)
+    )
+
+    private fun stillApplies(player: Player, session: ConnectionIdentity, ban: ActiveBan): Boolean =
+        player.uniqueId == session.uuid && player.remoteAddress.address.hostAddress == session.ip &&
+            ban.appliesTo(if (ban.linkedSource == null) null else bedrock.linkedId(session.uuid))
+
+    @Subscribe(async = true, priority = -100)
     fun onLogin(event: LoginEvent) {
         try {
             val player = event.player
             val database = checkNotNull(bridgeDatabase) { "PunisherX database has not initialized" }
-            val ban = database.findActiveBan(
-                player.uniqueId, ip = player.remoteAddress.address.hostAddress
-            )
-            if (ban != null) {
+            val snapshot = identity(player)
+            val ban = database.findActiveBans(listOf(snapshot))[snapshot.uuid]
+            if (ban != null && stillApplies(player, snapshot, ban)) {
                 event.result = ComponentResult.denied(banMessage(ban.type, ban.reason, ban.endTime))
             }
         } catch (error: Exception) {
@@ -119,10 +131,9 @@ class PunisherXVelocityBridge @Inject constructor(
         try {
             val player = event.player
             val database = checkNotNull(bridgeDatabase) { "PunisherX database has not initialized" }
-            val ban = database.findActiveBan(
-                player.uniqueId, ip = player.remoteAddress.address.hostAddress
-            )
-            if (ban != null) {
+            val snapshot = identity(player)
+            val ban = database.findActiveBans(listOf(snapshot))[snapshot.uuid]
+            if (ban != null && stillApplies(player, snapshot, ban)) {
                 event.result = ServerPreConnectEvent.ServerResult.denied()
                 disconnect(player, ban.type, ban.reason, ban.endTime)
             }
@@ -169,14 +180,13 @@ class PunisherXVelocityBridge @Inject constructor(
         if (!polling.compareAndSet(false, true)) return
         try {
             val database = bridgeDatabase ?: initializeDatabase() ?: return
-            val snapshots = server.allPlayers.map {
-                ConnectionIdentity(it.uniqueId, it.remoteAddress.address.hostAddress)
-            }
+            val snapshots = server.allPlayers.map(::identity)
+            bedrock.checkAddresses(snapshots.mapNotNull { session -> session.ip?.let { session.uuid to it } })
             val bans = database.findActiveBans(snapshots)
             snapshots.forEach { snapshot ->
                 val ban = bans[snapshot.uuid] ?: return@forEach
                 server.getPlayer(snapshot.uuid).ifPresent { player ->
-                    if (player.remoteAddress.address.hostAddress == snapshot.ip) {
+                    if (stillApplies(player, snapshot, ban)) {
                         disconnect(player, ban.type, ban.reason, ban.endTime)
                     }
                 }
