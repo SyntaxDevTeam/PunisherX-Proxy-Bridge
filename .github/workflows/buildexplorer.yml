@@ -97,6 +97,13 @@ jobs:
       env:
         MYSQL_CONTAINER: ${{ job.services.mysql.id }}
       run: docker exec -i "$MYSQL_CONTAINER" mysql -uroot -psyntaxlab punisherx < tools/ci/bridge-schema.sql
+    - name: Resolve latest BungeeCord release
+      if: matrix.platform == 'bungeecord'
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        gh api repos/SpigotMC/BungeeCord/releases/latest > "$RUNNER_TEMP/bungeecord.json"
+        echo "BUNGEE_RELEASE_FILE=$RUNNER_TEMP/bungeecord.json" >> "$GITHUB_ENV"
     - name: Start, inspect, stop and restart candidate
       env:
         PRODUCT: ${{ matrix.product }}

@@ -29,7 +29,9 @@ def server_jar(platform, version, directory):
         shutil.copyfile(built, jar)
         return {'source':'Spigot BuildTools', 'version':version, 'sha256':sha256(jar)}
     if platform == 'bungeecord':
-        release = request_json('https://api.github.com/repos/SpigotMC/BungeeCord/releases/latest')
+        release_file = os.environ.get('BUNGEE_RELEASE_FILE')
+        release = (json.loads(Path(release_file).read_text()) if release_file else
+                   request_json('https://api.github.com/repos/SpigotMC/BungeeCord/releases/latest'))
         asset = next((a for a in release['assets'] if a['name'] == 'BungeeCord.jar'), None)
         if not asset:
             raise ValueError(f'No BungeeCord.jar in release {release["tag_name"]}')
