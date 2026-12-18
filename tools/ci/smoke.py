@@ -29,12 +29,17 @@ def server_jar(platform, version, directory):
         shutil.copyfile(built, jar)
         return {'source':'Spigot BuildTools', 'version':version, 'sha256':sha256(jar)}
     if platform == 'bungeecord':
-        build = request_json('https://ci.md-5.net/job/BungeeCord/lastSuccessfulBuild/api/json')
-        artifact = next(a for a in build['artifacts'] if a['fileName'] == 'BungeeCord.jar')
-        url = f'https://ci.md-5.net/job/BungeeCord/{build["number"]}/artifact/{artifact["relativePath"]}'
-        download(url, jar)
-        # Bungee Jenkins does not publish per-game distributions: record exact tested build.
-        return {'source':url, 'build':build['number'], 'requested_api':version, 'sha256':sha256(jar)}
+        release = request_json('https://api.github.com/repos/SpigotMC/BungeeCord/releases/latest')
+        asset = next((a for a in release['assets'] if a['name'] == 'BungeeCord.jar'), None)
+        if not asset:
+            raise ValueError(f'No BungeeCord.jar in release {release["tag_name"]}')
+        digest = asset.get('digest') or ''
+        if not re.fullmatch(r'sha256:[0-9a-f]{64}', digest):
+            raise ValueError(f'Invalid SHA-256 for BungeeCord {release["tag_name"]}')
+        url = asset['browser_download_url']
+        checksum = digest.removeprefix('sha256:')
+        download(url, jar, checksum)
+        return {'source':url, 'build':release['tag_name'], 'requested_api':version, 'sha256':checksum}
     builds = request_json(f'https://fill.papermc.io/v3/projects/{platform}/versions/{version}/builds')
     if not isinstance(builds, list) or not builds:
         raise ValueError(f'No {platform} build for exactly {version}; no version fallback permitted')
